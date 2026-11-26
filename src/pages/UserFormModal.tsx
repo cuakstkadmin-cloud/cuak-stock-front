@@ -8,21 +8,24 @@ import TextField from '../components/TextField'
 import type { ToastData } from '../components/Toast'
 import { useAsyncAction } from '../hooks/useAsyncAction'
 import { actualizarUsuario, crearUsuario, type RolNegocio, type UsuarioNegocio } from '../services/usuarioService'
-import { ROL_NEGOCIO_POR_DEFECTO, ROLES_ASIGNABLES } from '../utils/roles'
+import { esAdminNegocio, ROL_NEGOCIO_POR_DEFECTO, ROLES_ASIGNABLES } from '../utils/roles'
 
 interface UserFormModalProps {
   usuario?: UsuarioNegocio // Si viene, el modal edita; si no, registra
   negocioNombre: string
   onClose: () => void
   onGuardado: (aviso: ToastData) => void
+  rolFijo?: RolNegocio // Desde la pestaña Asesores: se registra con ese rol y no se pregunta
 }
 
 const FORM_ID = 'user-form'
 
-function UserFormModal({ usuario, negocioNombre, onClose, onGuardado }: UserFormModalProps) {
+function UserFormModal({ usuario, negocioNombre, onClose, onGuardado, rolFijo }: UserFormModalProps) {
   const [nombre, setNombre] = useState(usuario?.nombre ?? '')
   const [email, setEmail] = useState(usuario?.email ?? '')
-  const [rol, setRol] = useState<RolNegocio>(usuario?.rol ?? ROL_NEGOCIO_POR_DEFECTO)
+  const [rol, setRol] = useState<RolNegocio>(
+    rolFijo ?? (usuario ? (esAdminNegocio(usuario.rol) ? 'AdminEmpresa' : 'Asesor') : ROL_NEGOCIO_POR_DEFECTO),
+  )
 
   const guardar = useAsyncAction(async (): Promise<ToastData> => {
     const datos = { nombre: nombre.trim(), email: email.trim(), rol }
@@ -65,7 +68,14 @@ function UserFormModal({ usuario, negocioNombre, onClose, onGuardado }: UserForm
       }
     >
       <form id={FORM_ID} onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <TextField id="nombre" label="Nombre" autoComplete="off" required value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <TextField
+          id="nombre"
+          label="Nombre"
+          autoComplete="off"
+          required
+          value={nombre}
+          onChange={(e) => setNombre(e.target.value)}
+        />
         <TextField
           id="email"
           label="Correo electrónico"
@@ -76,20 +86,22 @@ function UserFormModal({ usuario, negocioNombre, onClose, onGuardado }: UserForm
           onChange={(e) => setEmail(e.target.value)}
         />
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-[13px] font-semibold">Rol</legend>
-          {ROLES_ASIGNABLES.map((opcion) => (
-            <RadioCard
-              key={opcion.rol}
-              name="rol"
-              value={opcion.rol}
-              checked={rol === opcion.rol}
-              onChange={setRol}
-              title={opcion.label}
-              description={opcion.descripcion}
-            />
-          ))}
-        </fieldset>
+        {!rolFijo && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-[13px] font-semibold">Rol</legend>
+            {ROLES_ASIGNABLES.map((opcion) => (
+              <RadioCard
+                key={opcion.rol}
+                name="rol"
+                value={opcion.rol}
+                checked={rol === opcion.rol}
+                onChange={setRol}
+                title={opcion.label}
+                description={opcion.descripcion}
+              />
+            ))}
+          </fieldset>
+        )}
 
         {!usuario && <InfoNote>Le llegará un correo de invitación para crear su contraseña.</InfoNote>}
         {guardar.error && <Alert>{guardar.error}</Alert>}

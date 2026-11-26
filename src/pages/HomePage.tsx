@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { CircleMinus, Sparkles, TrendingDown, TrendingUp, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { CircleMinus, ShoppingBag, Sparkles, TrendingDown, TrendingUp, TriangleAlert, type LucideIcon } from 'lucide-react'
 import AttentionItem, { type TonoAtencion } from '../components/AttentionItem'
 import Card from '../components/Card'
 import PeriodTabs from '../components/PeriodTabs'
@@ -16,6 +16,7 @@ import { formatearFechaCompleta, formatearMoneda, formatearMonedaCompacta, forma
 import { MONEDA_POR_DEFECTO } from '../utils/monedas'
 import { agrupacionDe, etiquetaTramo, PERIODO_POR_DEFECTO, type Periodo } from '../utils/periodos'
 import { RUTAS } from '../utils/routes'
+import FirstSteps from './FirstSteps'
 import { gananciaClass } from '../utils/styles'
 
 // Desde cuánto cambio vale la pena avisar
@@ -36,19 +37,32 @@ interface Aviso {
   to: string
 }
 
-const margenDe = (resumen: ResumenVentas) => (resumen.totalVentas > 0 ? resumen.gananciaBruta / resumen.totalVentas : null)
+const margenDe = (resumen: ResumenVentas) => (resumen.totalVentas > 0 ? (resumen.gananciaBruta ?? 0) / resumen.totalVentas : null)
 
 // Variación relativa, o null si no hay base para comparar
 const variacion = (actual: number, anterior: number) => (anterior > 0 ? (actual - anterior) / anterior : null)
 
 // Lo que merece atención en el periodo, en orden de urgencia
 function armarAvisos(
+  encargos: number,
   stock: ResumenProductos | undefined,
   masVendido: ProductoTop | undefined,
   resumen: ResumenVentas | undefined,
   resumenAnterior: ResumenVentas | undefined,
 ): Aviso[] {
   const avisos: Aviso[] = []
+
+  // Lo más urgente: ya se vendió y hay que comprarlo para poder entregarlo
+  if (encargos > 0) {
+    avisos.push({
+      id: 'encargos',
+      icon: ShoppingBag,
+      tono: 'peligro',
+      titulo: `Debes comprar ${encargos === 1 ? '1 producto' : `${encargos} productos`} para entregar pedidos`,
+      accion: 'Comprar ahora',
+      to: RUTAS.compras,
+    })
+  }
 
   if (stock && stock.StockBajo > 0) {
     avisos.push({
@@ -101,7 +115,7 @@ function armarAvisos(
 }
 
 function HomePage() {
-  const { negocio } = useAppContext()
+  const { negocio, usuario } = useAppContext()
   const moneda = negocio?.moneda ?? MONEDA_POR_DEFECTO
   const moneyOf = (valor: number) => formatearMoneda(valor, moneda)
   const tickOf = (valor: number) => formatearMonedaCompacta(valor, moneda)
@@ -125,7 +139,11 @@ function HomePage() {
   const cambioVentas = resumen && resumenAnterior ? variacion(resumen.totalVentas, resumenAnterior.totalVentas) : null
   const margen = resumen ? margenDe(resumen) : null
   const margenAnterior = resumenAnterior ? margenDe(resumenAnterior) : null
-  const avisos = armarAvisos(datos.stock, datos.masVendidos[0], resumen, resumenAnterior)
+  const avisos = armarAvisos(datos.encargos, datos.stock, datos.masVendidos[0], resumen, resumenAnterior)
+
+  if (datos.stock && datos.stock.total === 0) {
+    return <FirstSteps nombre={usuario.nombre.split(' ')[0]} negocio={negocio?.nombre ?? 'tu negocio'} />
+  }
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5 px-6 py-10 lg:px-10">
@@ -148,20 +166,25 @@ function HomePage() {
             )
           }
         />
-        <StatTile label="Costo de lo vendido" value={resumen ? moneyOf(resumen.costoTotal) : '—'} />
+        <StatTile label="Costo de lo vendido" value={resumen ? moneyOf(resumen.costoTotal ?? 0) : '—'} />
         <StatTile
           label="Ganancia bruta"
-          value={resumen ? moneyOf(resumen.gananciaBruta) : '—'}
-          valueClass={resumen ? gananciaClass(resumen.gananciaBruta) : undefined}
-        />
-        <StatTile
-          label="Margen"
-          value={margen !== null ? formatearPorcentaje(margen) : '—'}
+          value={resumen ? moneyOf(resumen.gananciaBruta ?? 0) : '—'}
+          valueClass={resumen ? gananciaClass(resumen.gananciaBruta ?? 0) : undefined}
           caption={
             margen !== null &&
-            margenAnterior !== null &&
-            margen !== margenAnterior && <Trend sube={margen > margenAnterior} texto={`antes ${formatearPorcentaje(margenAnterior)}`} />
+            (margenAnterior !== null && margen !== margenAnterior ? (
+              <Trend sube={margen > margenAnterior} texto={`Margen ${formatearPorcentaje(margen)}`} />
+            ) : (
+              `Margen ${formatearPorcentaje(margen)}`
+            ))
           }
+        />
+        <StatTile
+          label="Por cobrar"
+          value={resumen?.porCobrar !== undefined ? moneyOf(resumen.porCobrar) : '—'}
+          valueClass={resumen?.porCobrar ? 'text-amber-700' : undefined}
+          caption={resumen?.cantidadPorCobrar !== undefined && plural(resumen.cantidadPorCobrar, 'venta', 'ventas')}
         />
       </section>
 
@@ -191,7 +214,9 @@ function HomePage() {
             {datos.errorSerie ? (
               <p className="py-10 text-center text-sm text-muted">{datos.errorSerie}</p>
             ) : datos.serie.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted">{datos.cargandoSerie ? 'Cargando…' : 'Sin ventas en el periodo.'}</p>
+              <p className="py-10 text-center text-sm text-muted">
+                {datos.cargandoSerie ? 'Cargando…' : 'Sin ventas en el periodo.'}
+              </p>
             ) : verTabla ? (
               <table className="w-full text-left text-sm">
                 <thead>
@@ -254,6 +279,18 @@ function HomePage() {
                 barClass="bg-primary"
                 valorClass="text-primary"
                 vacio="Sin ventas en el periodo."
+              />
+            </Card>
+            <Card title="Productos menos vendidos">
+              <RankedList
+                items={datos.menosVendidos.map((item) => ({
+                  id: item.producto.id,
+                  label: item.producto.nombre,
+                  valor: item.unidades,
+                  valorTexto: `${item.unidades} uds`,
+                }))}
+                barClass="bg-amber-500"
+                vacio="Todavía no hay productos activos."
               />
             </Card>
           </div>

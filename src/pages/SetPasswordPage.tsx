@@ -4,29 +4,37 @@ import Alert from '../components/Alert'
 import AuthLayout from '../components/AuthLayout'
 import Button from '../components/Button'
 import PasswordField from '../components/PasswordField'
-import { useSetPassword } from '../hooks/useSetPassword'
-import type { RutaInvitacion } from '../services/authService'
+import { useSetPassword, type EnviarPassword } from '../hooks/useSetPassword'
 import { RUTAS } from '../utils/routes'
 
 const ESPERA_REDIRECCION = 3000
 
 const linkClass = 'font-semibold text-primary hover:underline'
 
-interface SetPasswordPageProps {
-  ruta: RutaInvitacion // Endpoint al que se postea; es el mismo path de la URL
+// Textos que cambian entre "crear por invitación" y "restablecer por olvido"
+export interface TextosPassword {
+  titulo: string
+  descripcion: string
+  boton: string
+  enlaceInservible: string // Qué hacer si el enlace venció o ya se usó
 }
 
-function SetPasswordPage({ ruta }: SetPasswordPageProps) {
+interface SetPasswordPageProps {
+  enviar: EnviarPassword
+  textos: TextosPassword
+}
+
+function SetPasswordPage({ enviar, textos }: SetPasswordPageProps) {
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') ?? ''
 
   return (
-    <AuthLayout title="Crea tu contraseña" description="Es el último paso para empezar a usar tu cuenta.">
+    <AuthLayout title={textos.titulo} description={textos.descripcion}>
       {token ? (
-        <SetPasswordForm ruta={ruta} token={token} />
+        <SetPasswordForm enviar={enviar} textos={textos} token={token} />
       ) : (
         <div className="flex flex-col gap-4">
-          <Alert>El enlace está incompleto: le falta el código de invitación. Ábrelo de nuevo desde el correo.</Alert>
+          <Alert>El enlace está incompleto: le falta su código. Ábrelo de nuevo desde el correo.</Alert>
           <Link to={RUTAS.login} className={linkClass}>
             Ir a iniciar sesión
           </Link>
@@ -36,11 +44,11 @@ function SetPasswordPage({ ruta }: SetPasswordPageProps) {
   )
 }
 
-function SetPasswordForm({ ruta, token }: SetPasswordPageProps & { token: string }) {
+function SetPasswordForm({ enviar, textos, token }: SetPasswordPageProps & { token: string }) {
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirmacion, setConfirmacion] = useState('')
-  const { crearPassword, cargando, error, enlaceInservible, exito, minimo } = useSetPassword(ruta, token)
+  const { crearPassword, cargando, error, enlaceInservible, exito, minimo } = useSetPassword(enviar, token)
 
   useEffect(() => {
     if (!exito) return
@@ -71,7 +79,7 @@ function SetPasswordForm({ ruta, token }: SetPasswordPageProps & { token: string
     return (
       <div className="flex flex-col gap-4">
         <Alert>{error}</Alert>
-        <p className="text-sm text-muted">Pídele a tu administrador que te reenvíe la invitación.</p>
+        <p className="text-sm text-muted">{textos.enlaceInservible}</p>
         <Link to={RUTAS.login} className={linkClass}>
           Ir a iniciar sesión
         </Link>
@@ -100,7 +108,7 @@ function SetPasswordForm({ ruta, token }: SetPasswordPageProps & { token: string
       {error && <Alert>{error}</Alert>}
 
       <Button type="submit" disabled={cargando} className="mt-1.5">
-        {cargando ? 'Guardando…' : 'Crear contraseña'}
+        {cargando ? 'Guardando…' : textos.boton}
       </Button>
     </form>
   )

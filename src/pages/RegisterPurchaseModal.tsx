@@ -7,12 +7,18 @@ import MoneyField from '../components/MoneyField'
 import SearchInput from '../components/SearchInput'
 import SupplierSelect from '../components/SupplierSelect'
 import TextField from '../components/TextField'
+import { useAppContext } from '../hooks/useAppContext'
 import { useAsyncAction } from '../hooks/useAsyncAction'
 import { useDebounce } from '../hooks/useDebounce'
 import { useProductSearch } from '../hooks/useProductSearch'
 import { usePurchaseLines, type LineaCompraForm } from '../hooks/usePurchaseLines'
 import { registrarCompra, type Compra } from '../services/compraService'
 import { formatearCantidad, formatearMoneda, plural } from '../utils/format'
+import { errorPago, pagoInicial, pagosAEnviar, type PagoForm } from '../utils/formularioVenta'
+import ContactFormModal from './ContactFormModal'
+import ProductFormModal from './ProductFormModal'
+import ProductPickerModal from './ProductPickerModal'
+import PaymentSection from './PaymentSection'
 
 interface RegisterPurchaseModalProps {
   lineasIniciales: LineaCompraForm[] // Las elegidas en la lista de reposición; puede venir vacía
@@ -21,6 +27,7 @@ interface RegisterPurchaseModalProps {
   onRegistrada: (compra: Compra) => void
 }
 
+const enlaceClass = 'cursor-pointer self-start text-[13px] font-semibold text-primary hover:underline'
 const thClass = 'pb-2 text-[13px] font-medium text-subtle'
 
 // Si todos los productos elegidos tienen el mismo proveedor, se propone ese
@@ -32,8 +39,12 @@ function proveedorComun(lineas: LineaCompraForm[]) {
 
 function RegisterPurchaseModal({ lineasIniciales, moneda, onClose, onRegistrada }: RegisterPurchaseModalProps) {
   const compra = usePurchaseLines(lineasIniciales)
+  const metodosPago = useAppContext().negocio?.metodosPago ?? []
+  const [pago, setPago] = useState<PagoForm>(() => pagoInicial(metodosPago))
   const [proveedorId, setProveedorId] = useState<string | null>(() => proveedorComun(lineasIniciales))
   const [busqueda, setBusqueda] = useState('')
+  const [abierto, setAbierto] = useState<'proveedor' | 'producto' | 'varios' | null>(null)
+  const [versionProveedores, setVersionProveedores] = useState(0)
   const busquedaDebounced = useDebounce(busqueda.trim())
   const { resultados, cargando: buscando } = useProductSearch(busquedaDebounced)
   const resultadosNuevos = resultados.filter((producto) => !compra.tiene(producto.id))
@@ -43,6 +54,7 @@ function RegisterPurchaseModal({ lineasIniciales, moneda, onClose, onRegistrada 
     registrarCompra({
       proveedorId,
       estado: 'Recibida',
+      pagos: pagosAEnviar(pago),
       detalle: compra.lineas.map(({ producto, cantidad, costoUnitario }) => ({
         productoId: producto.id,
         cantidad: cantidad ?? 0,
@@ -81,14 +93,28 @@ function RegisterPurchaseModal({ lineasIniciales, moneda, onClose, onRegistrada 
           <Button variant="secondary" onClick={cerrar} disabled={guardar.cargando}>
             Cancelar
           </Button>
-          <Button onClick={confirmar} disabled={!compra.validas || guardar.cargando}>
+          <Button
+            onClick={confirmar}
+            disabled={!compra.validas || guardar.cargando || !!errorPago(pago, compra.total, true, moneda)}
+          >
             {guardar.cargando ? 'Registrando…' : vacia ? 'Registrar compra' : `Registrar compra · ${moneyOf(compra.total)}`}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-5">
-        <SupplierSelect id="proveedor" label="Proveedor" value={proveedorId} onChange={setProveedorId} />
+        <div className="flex flex-col gap-1.5">
+          <SupplierSelect
+            id="proveedor"
+            label="Proveedor"
+            value={proveedorId}
+            onChange={setProveedorId}
+            recargarCon={versionProveedores}
+          />
+          <button type="button" onClick={() => setAbierto('proveedor')} className={enlaceClass}>
+            + Nuevo proveedor
+          </button>
+        </div>
 
         <section className="flex flex-col gap-3">
           <h3 className="text-xs font-bold tracking-wider text-subtle uppercase">Productos</h3>
@@ -167,12 +193,22 @@ function RegisterPurchaseModal({ lineasIniciales, moneda, onClose, onRegistrada 
           )}
 
           <div className="flex flex-col gap-2">
-            <SearchInput
-              placeholder={vacia ? 'Buscar producto...' : 'Agregar otro producto...'}
-              aria-label="Buscar producto para agregar"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <SearchInput
+                  placeholder={vacia ? 'Buscar producto...' : 'Agregar otro producto...'}
+                  aria-label="Buscar producto para agregar"
+                  value={busqueda}
+                  onChange={(e) => setBusqueda(e.target.value)}
+                />
+              </div>
+              <Button type="button" variant="secondary" onClick={() => setAbierto('varios')}>
+                Elegir varios
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setAbierto('producto')}>
+                Producto nuevo
+              </Button>
+            </div>
             {busquedaDebounced && (
               <ul className={`flex flex-col divide-y divide-line rounded-xl border border-line ${buscando ? 'opacity-60' : ''}`}>
                 {resultadosNuevos.length === 0 ? (
@@ -192,7 +228,7 @@ function RegisterPurchaseModal({ lineasIniciales, moneda, onClose, onRegistrada 
                       >
                         <span className="font-semibold">{producto.nombre}</span>
                         <span className="text-xs text-subtle tabular-nums">
-                          Stock {producto.stockActual} · {moneyOf(producto.costoUnitario)}
+                          Stock {producto.stockActual} · {moneyOf(producto.costoUnitario ?? 0)}
                         </span>
                       </button>
                     </li>
@@ -213,9 +249,56 @@ function RegisterPurchaseModal({ lineasIniciales, moneda, onClose, onRegistrada 
           </div>
         )}
 
-        {!compra.validas && !vacia && <p className="text-xs text-subtle">Cada producto necesita una cantidad mayor que 0 y un costo.</p>}
+        {!vacia && (
+          <section className="flex flex-col gap-3">
+            <h3 className="text-xs font-bold tracking-wider text-subtle uppercase">Pago al proveedor</h3>
+            <PaymentSection
+              pago={pago}
+              onChange={setPago}
+              metodosPago={metodosPago}
+              total={compra.total}
+              moneda={moneda}
+              textoPendiente="Quedas debiendo el total de la compra."
+            />
+          </section>
+        )}
+
+        {!compra.validas && !vacia && (
+          <p className="text-xs text-subtle">Cada producto necesita una cantidad mayor que 0 y un costo.</p>
+        )}
         {guardar.error && <Alert>{guardar.error}</Alert>}
       </div>
+      {abierto === 'proveedor' && (
+        <ContactFormModal
+          tipo="Proveedor"
+          onClose={() => setAbierto(null)}
+          onGuardado={(_, proveedor) => {
+            setAbierto(null)
+            setVersionProveedores((v) => v + 1)
+            setProveedorId(proveedor.id)
+          }}
+        />
+      )}
+      {abierto === 'producto' && (
+        <ProductFormModal
+          moneda={moneda}
+          onClose={() => setAbierto(null)}
+          onGuardado={(_, producto) => {
+            setAbierto(null)
+            compra.agregar(producto)
+          }}
+        />
+      )}
+      {abierto === 'varios' && (
+        <ProductPickerModal
+          yaAgregados={compra.tiene}
+          onClose={() => setAbierto(null)}
+          onElegidos={(productos) => {
+            setAbierto(null)
+            productos.forEach(compra.agregar)
+          }}
+        />
+      )}
     </Modal>
   )
 }

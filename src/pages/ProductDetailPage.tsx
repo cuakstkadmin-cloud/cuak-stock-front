@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronLeft, Minus, Pencil, Plus } from 'lucide-react'
-import Badge, { type BadgeVariant } from '../components/Badge'
+import Badge from '../components/Badge'
 import Button from '../components/Button'
 import Card from '../components/Card'
 import Pagination from '../components/Pagination'
@@ -10,7 +10,8 @@ import StatTile from '../components/StatTile'
 import Toast, { type ToastData } from '../components/Toast'
 import { useAppContext } from '../hooks/useAppContext'
 import { useProductDetail } from '../hooks/useProductDetail'
-import { cantidadConSigno, type Movimiento } from '../services/inventarioService'
+import { cantidadConSigno } from '../services/inventarioService'
+import { infoMotivo } from '../utils/motivosMovimiento'
 import { caracteristicasDe } from '../services/productoService'
 import { infoEstadoStock } from '../utils/estadosStock'
 import { formatearCantidad, formatearFechaHora, formatearMoneda, formatearNumero, nombreAutor } from '../utils/format'
@@ -18,13 +19,10 @@ import { MONEDA_POR_DEFECTO } from '../utils/monedas'
 import { RUTAS } from '../utils/routes'
 import AdjustStockModal, { type TipoAjuste } from './AdjustStockModal'
 import ProductFormModal from './ProductFormModal'
+import { nombreUnidad } from '../utils/unidades'
+import { avisoConteo } from '../utils/conteo'
+import StockCountModal from './StockCountModal'
 import StockSettingsModal from './StockSettingsModal'
-
-const MOTIVOS: Record<Movimiento['motivo'], { label: string; variant: BadgeVariant }> = {
-  Venta: { label: 'Venta', variant: 'neutral' },
-  Compra: { label: 'Entrada · Compra', variant: 'exito' },
-  Ajuste: { label: 'Ajuste', variant: 'neutral' },
-}
 
 const thClass = 'pb-2 text-[13px] font-medium text-subtle'
 
@@ -38,6 +36,7 @@ function ProductDetailPage() {
   const { producto } = detalle
 
   const [ajuste, setAjuste] = useState<TipoAjuste | null>(null)
+  const [contando, setContando] = useState(false)
   const [editando, setEditando] = useState(false)
   const [configurandoStock, setConfigurandoStock] = useState(false)
   const [toast, setToast] = useState<ToastData | null>(null)
@@ -61,7 +60,7 @@ function ProductDetailPage() {
   const estado = infoEstadoStock(producto.estado)
   const subtitulo = [
     producto.codigo,
-    producto.categoria,
+    producto.categoria?.nombre,
     producto.marca,
     producto.proveedor && `Proveedor: ${producto.proveedor}`,
   ]
@@ -76,7 +75,7 @@ function ProductDetailPage() {
         <div className="flex items-center gap-4">
           <ProductCover
             nombre={producto.nombre}
-            categoria={producto.categoria}
+            color={producto.categoria?.color ?? null}
             imagenUrl={producto.imagenUrl}
             activo={producto.activo}
             className="size-20 shrink-0 rounded-2xl"
@@ -120,11 +119,25 @@ function ProductDetailPage() {
       </header>
 
       <section className="grid gap-5 rounded-2xl border border-line bg-white p-5 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-line lg:[&>*]:px-5 lg:[&>*:first-child]:pl-0">
-        <StatTile label="Stock actual" value={producto.stockActual} unit="uds" valueClass={estado.stockClass} />
+        <StatTile
+          label="Stock actual"
+          value={producto.stockActual}
+          unit={nombreUnidad(producto.unidad, producto.stockActual)}
+          valueClass={estado.stockClass}
+          caption={
+            <button
+              type="button"
+              onClick={() => setContando(true)}
+              className="cursor-pointer font-semibold text-primary hover:underline"
+            >
+              Contar
+            </button>
+          }
+        />
         <StatTile
           label="Stock mínimo"
           value={producto.stockMinimo}
-          unit="uds"
+          unit={nombreUnidad(producto.unidad, producto.stockMinimo)}
           caption={
             <button
               type="button"
@@ -135,12 +148,12 @@ function ProductDetailPage() {
             </button>
           }
         />
-        <StatTile label="Costo unitario" value={formatearMoneda(producto.costoUnitario, moneda)} />
+        <StatTile label="Costo unitario" value={formatearMoneda(producto.costoUnitario ?? 0, moneda)} />
         <StatTile label="Precio de venta" value={formatearMoneda(producto.precioVenta, moneda)} />
         <StatTile
           label="Valor del inventario"
-          value={formatearMoneda(producto.stockActual * producto.costoUnitario, moneda)}
-          caption={`${formatearNumero(producto.stockActual)} × ${formatearMoneda(producto.costoUnitario, moneda)}`}
+          value={formatearMoneda(producto.stockActual * (producto.costoUnitario ?? 0), moneda)}
+          caption={`${formatearNumero(producto.stockActual)} × ${formatearMoneda(producto.costoUnitario ?? 0, moneda)}`}
         />
       </section>
 
@@ -153,7 +166,9 @@ function ProductDetailPage() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`w-full min-w-[680px] text-left text-sm transition-opacity ${detalle.cargandoMovimientos ? 'opacity-60' : ''}`}>
+            <table
+              className={`w-full min-w-[680px] text-left text-sm transition-opacity ${detalle.cargandoMovimientos ? 'opacity-60' : ''}`}
+            >
               <thead>
                 <tr>
                   <th className={thClass}>Fecha</th>
@@ -166,7 +181,7 @@ function ProductDetailPage() {
               <tbody>
                 {detalle.movimientos.map((movimiento) => {
                   const cantidad = cantidadConSigno(movimiento)
-                  const motivo = MOTIVOS[movimiento.motivo] ?? { label: movimiento.motivo, variant: 'neutral' }
+                  const motivo = infoMotivo(movimiento.motivo)
                   return (
                     <tr key={movimiento.id} className="border-t border-line">
                       <td className="py-3 text-muted">{formatearFechaHora(movimiento.fecha)}</td>
@@ -217,6 +232,18 @@ function ProductDetailPage() {
           onGuardado={(aviso) => {
             setEditando(false)
             setToast(aviso)
+            detalle.recargar()
+          }}
+        />
+      )}
+
+      {contando && (
+        <StockCountModal
+          producto={producto}
+          onClose={() => setContando(false)}
+          onGuardado={(resultado) => {
+            setContando(false)
+            setToast({ mensaje: avisoConteo(producto.nombre, resultado) })
             detalle.recargar()
           }}
         />

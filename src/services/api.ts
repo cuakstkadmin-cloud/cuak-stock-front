@@ -1,6 +1,8 @@
 import { API_URL } from '../utils/env'
-import { RUTAS } from '../utils/routes'
+import { MOTIVO_SUSPENDIDO, PARAMETRO_MOTIVO_LOGIN, RUTAS } from '../utils/routes'
 import { clearSession, getToken } from '../utils/session'
+
+export const CODIGO_NEGOCIO_SUSPENDIDO = 'NEGOCIO_SUSPENDIDO'
 
 export class ApiError extends Error {
   status: number
@@ -65,6 +67,13 @@ export async function request<T>(path: string, { auth = true, ...options }: Requ
   }
 
   const data = await res.json().catch(() => null)
+
+  // El negocio fue suspendido: el token deja de servir aunque no haya vencido.
+  // No es "no tienes permiso": se cierra la sesión y el login explica por qué.
+  if (res.status === 403 && data?.codigo === CODIGO_NEGOCIO_SUSPENDIDO && token) {
+    clearSession()
+    window.location.replace(`${RUTAS.login}?${PARAMETRO_MOTIVO_LOGIN}=${MOTIVO_SUSPENDIDO}`)
+  }
 
   if (!res.ok) {
     throw new ApiError(res.status, data?.mensaje ?? 'Ocurrió un error inesperado.', data?.codigo)

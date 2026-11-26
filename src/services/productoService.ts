@@ -1,21 +1,29 @@
 import { queryString, request, type Pagina } from './api'
+import type { CategoriaBase } from './categoriaService'
 
 export type EstadoStock = 'Disponible' | 'StockBajo' | 'Agotado'
+
+// Cómo se cuenta el stock del producto. Misma lista que el backend.
+export const UNIDADES = ['unidad', 'caja', 'paquete', 'metro', 'litro'] as const
+export type Unidad = (typeof UNIDADES)[number]
 
 export interface Producto {
   id: string
   codigo: string | null // SKU del negocio, p. ej. "LAB-001"; único dentro del negocio
   nombre: string
   marca: string | null
-  categoria: string
+  categoriaId: string | null
+  categoria: CategoriaBase | null
   presentacion: string | null // "3,5 g", "50 ml"
   variante: string | null // Tono o variante: "Rosa mate"
   descripcion: string | null
   imagenUrl: string | null // "/storage/productos/..." (relativa a la API) o URL completa; ver utils/imagenes
   stockActual: number
   stockMinimo: number
-  costoUnitario: number
+  costoUnitario?: number // No llega para el Asesor: el backend oculta los costos
   precioVenta: number
+  precioMayorista: number | null // null = no se vende al por mayor
+  unidad: Unidad
   proveedorId: string | null // Contacto de tipo Proveedor
   proveedor: string | null // Su nombre, para mostrar
   activo: boolean
@@ -46,6 +54,7 @@ export interface PaginaProductos extends Pagina<Producto> {
 export type FiltrosProducto = {
   nombre?: string
   buscar?: string // Nombre, código, marca o categoría
+  categoriaId?: string
   estado?: EstadoStock
   activo?: 'true' | 'false'
   pagina?: number
@@ -57,7 +66,7 @@ export type FiltrosProducto = {
 export interface DatosCatalogo {
   codigo: string | null
   nombre: string
-  categoria: string
+  categoriaId: string | null
   marca: string | null
   presentacion: string | null
   variante: string | null
@@ -65,6 +74,8 @@ export interface DatosCatalogo {
   descripcion: string | null
   costoUnitario: number
   precioVenta: number
+  precioMayorista: number | null
+  unidad: Unidad
   activo: boolean
 }
 

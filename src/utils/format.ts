@@ -13,6 +13,7 @@ const formatoFechaCompleta = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', 
 const formatoHoraCorta = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric', hour12: true })
 const formatoMes = new Intl.DateTimeFormat(LOCALE, { month: 'short', year: 'numeric' })
 const formatoNumero = new Intl.NumberFormat(LOCALE)
+const formatoDiaSemana = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' })
 
 // "12 ago 2026"
 export function formatearFecha(iso: string) {
@@ -78,7 +79,11 @@ export function formatearMonedaCompacta(valor: number, moneda: string) {
 
 // simboloMoneda('COP') -> "$", simboloMoneda('EUR') -> "€"
 export function simboloMoneda(moneda: string) {
-  return formatoMoneda(moneda).formatToParts(0).find((parte) => parte.type === 'currency')?.value ?? moneda
+  return (
+    formatoMoneda(moneda)
+      .formatToParts(0)
+      .find((parte) => parte.type === 'currency')?.value ?? moneda
+  )
 }
 
 // formatearNumero(32000) -> "32.000"
@@ -109,4 +114,37 @@ export function iniciales(nombre: string) {
 // plural(1, 'empresa', 'empresas') -> "1 empresa"
 export function plural(cantidad: number, singular: string, plural: string) {
   return `${cantidad} ${cantidad === 1 ? singular : plural}`
+}
+
+const claveDia = (fecha: Date) => `${fecha.getFullYear()}-${fecha.getMonth()}-${fecha.getDate()}`
+
+// Encabezado de un grupo de días: "Hoy · 25 sep", "Ayer · 24 sep", "Martes · 23 sep"
+export function etiquetaDia(iso: string) {
+  const fecha = new Date(iso)
+  const hoy = new Date()
+  const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1)
+  const nombre =
+    claveDia(fecha) === claveDia(hoy)
+      ? 'Hoy'
+      : claveDia(fecha) === claveDia(ayer)
+        ? 'Ayer'
+        : formatoDiaSemana.format(fecha).replace(/^./, (letra) => letra.toUpperCase())
+  return `${nombre} · ${formatearDia(iso)}`
+}
+
+// Agrupa una lista ya ordenada por fecha en días locales, conservando el orden
+export function agruparPorDia<T>(items: T[], fechaDe: (item: T) => string) {
+  const grupos: { clave: string; etiqueta: string; items: T[] }[] = []
+  for (const item of items) {
+    const clave = claveDia(new Date(fechaDe(item)))
+    const ultimo = grupos[grupos.length - 1]
+    if (ultimo?.clave === clave) ultimo.items.push(item)
+    else grupos.push({ clave, etiqueta: etiquetaDia(fechaDe(item)), items: [item] })
+  }
+  return grupos
+}
+
+// Código corto para mostrar un id largo ("cmu8x…k2f9a" -> "#K2F9A")
+export function codigoCorto(id: string) {
+  return `#${id.slice(-5).toUpperCase()}`
 }

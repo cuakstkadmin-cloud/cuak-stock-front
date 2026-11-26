@@ -7,6 +7,7 @@ import type { ToastData } from '../components/Toast'
 import { usePurchases } from '../hooks/usePurchases'
 import type { Compra } from '../services/compraService'
 import { infoEstadoCompra } from '../utils/estadosCompra'
+import { infoPagoVenta } from '../utils/estadosPago'
 import { formatearHora, formatearMoneda, nombreAutor, plural } from '../utils/format'
 import { columnaMomento, descripcionDe, formateadorMomento, PERIODO_POR_DEFECTO, rangoDe, type Periodo } from '../utils/periodos'
 import PurchaseDetailModal from './PurchaseDetailModal'
@@ -42,8 +43,10 @@ function PurchaseHistorySection({ moneda, onCambio }: PurchaseHistorySectionProp
           <h2 className="text-base font-bold">Historial de compras</h2>
           {resumen && (
             <span className="text-[13px] text-subtle">
-              {plural(resumen.cantidadCompras, 'compra', 'compras')} · {moneyOf(resumen.costoTotal)} ·{' '}
-              {plural(resumen.unidades, 'unidad', 'unidades')}
+              {plural(resumen.cantidadCompras, 'compra', 'compras')} · {moneyOf(resumen.costoTotal)}
+              {resumen.porPagar ? (
+                <strong className="font-semibold text-red-700"> · Le debemos {moneyOf(resumen.porPagar)}</strong>
+              ) : null}
             </span>
           )}
         </div>
@@ -65,9 +68,9 @@ function PurchaseHistorySection({ moneda, onCambio }: PurchaseHistorySectionProp
                 <th className={thClass}>{columnaMomento(periodo)}</th>
                 <th className={thClass}>Proveedor</th>
                 <th className={thClass}>Productos</th>
-                <th className={`${thClass} text-right`}>Cantidad</th>
                 <th className={`${thClass} text-right`}>Total</th>
-                <th className={thClass}>Estado</th>
+                <th className={thClass}>Mercancía</th>
+                <th className={thClass}>Pago</th>
                 <th className={thClass}>Registró</th>
               </tr>
             </thead>
@@ -81,6 +84,7 @@ function PurchaseHistorySection({ moneda, onCambio }: PurchaseHistorySectionProp
               ) : (
                 compras.map((compra) => {
                   const estado = infoEstadoCompra(compra.estado)
+                  const pago = infoPagoVenta({ estadoPago: compra.estadoPago, anulada: false })
                   return (
                     <tr
                       key={compra.id}
@@ -100,14 +104,23 @@ function PurchaseHistorySection({ moneda, onCambio }: PurchaseHistorySectionProp
                       <td className={`${tdClass} max-w-[260px] truncate font-semibold`}>
                         {compra.detalle.map((linea) => linea.producto?.nombre ?? '—').join(', ')}
                       </td>
-                      <td className={`${tdClass} text-right tabular-nums`}>
-                        {compra.detalle.reduce((suma, linea) => suma + linea.cantidad, 0)}
-                      </td>
                       <td className={`${tdClass} text-right font-bold tabular-nums`}>{moneyOf(compra.costoTotal)}</td>
                       <td className={tdClass}>
                         <Badge variant={estado.variant} dot>
                           {estado.label}
                         </Badge>
+                      </td>
+                      <td className={tdClass}>
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge variant={pago.variant} dot>
+                            {pago.label}
+                          </Badge>
+                          {compra.saldo > 0 && (
+                            <span className="text-xs font-semibold text-red-700 tabular-nums">
+                              Le debemos {moneyOf(compra.saldo)}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className={`${tdClass} whitespace-nowrap text-muted`}>{nombreAutor(compra.usuario)}</td>
                     </tr>
@@ -121,7 +134,8 @@ function PurchaseHistorySection({ moneda, onCambio }: PurchaseHistorySectionProp
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-line bg-surface/60 px-5 py-3 text-[13px] text-subtle">
         <p>
-          {paginacion && `Mostrando ${compras.length} de ${plural(paginacion.total, 'compra', 'compras')} ${descripcionDe(periodo)}`}
+          {paginacion &&
+            `Mostrando ${compras.length} de ${plural(paginacion.total, 'compra', 'compras')} ${descripcionDe(periodo)}`}
         </p>
         {paginacion && <Pagination pagina={paginacion.pagina} totalPaginas={paginacion.totalPaginas} onChange={setPagina} />}
       </div>

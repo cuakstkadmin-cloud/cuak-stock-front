@@ -236,13 +236,13 @@ function UsersPage() {
           message={
             confirmacion.accion === 'desactivar' ? (
               <>
-                <strong className="text-ink">{confirmacion.usuario.nombre}</strong> ya no podrá iniciar sesión. Sus datos y lo
-                que registró se conservan, y puedes volver a activarla cuando quieras.
+                <strong className="text-ink">{confirmacion.usuario.nombre}</strong> ya no podrá iniciar sesión. Sus datos y lo que
+                registró se conservan, y puedes volver a activarla cuando quieras.
               </>
             ) : (
               <>
-                Se eliminará <strong className="text-ink">{confirmacion.usuario.nombre}</strong>. No se puede deshacer. Las
-                ventas y compras que registró se conservan, pero sin su nombre. Si solo quieres quitarle el acceso, desactívala.
+                Se eliminará <strong className="text-ink">{confirmacion.usuario.nombre}</strong>. No se puede deshacer. Las ventas
+                y compras que registró se conservan, pero sin su nombre. Si solo quieres quitarle el acceso, desactívala.
               </>
             )
           }

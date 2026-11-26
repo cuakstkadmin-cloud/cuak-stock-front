@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAppContext } from '../hooks/useAppContext'
 import Alert from '../components/Alert'
 import Badge from '../components/Badge'
 import Button from '../components/Button'
@@ -6,9 +7,11 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import Modal from '../components/Modal'
 import type { ToastData } from '../components/Toast'
 import { useAsyncAction } from '../hooks/useAsyncAction'
-import { anularCompra, recibirCompra, type Compra } from '../services/compraService'
+import { anularCompra, recibirCompra, registrarAbonoCompra, type Compra } from '../services/compraService'
 import { infoEstadoCompra } from '../utils/estadosCompra'
-import { formatearFechaLarga, formatearHora, formatearMoneda, nombreAutor, plural } from '../utils/format'
+import { infoPagoVenta } from '../utils/estadosPago'
+import PaymentModal from './PaymentModal'
+import { formatearFechaHora, formatearFechaLarga, formatearHora, formatearMoneda, nombreAutor, plural } from '../utils/format'
 
 interface PurchaseDetailModalProps {
   compra: Compra
@@ -22,12 +25,15 @@ const thClass = 'pb-2 text-[13px] font-medium text-subtle'
 // Lo que se compró en una compra: una fila del historial agrupa todos sus productos.
 function PurchaseDetailModal({ compra, moneda, onClose, onCambio }: PurchaseDetailModalProps) {
   const [confirmando, setConfirmando] = useState(false)
+  const [abonando, setAbonando] = useState(false)
+  const metodosPago = useAppContext().negocio?.metodosPago ?? []
   const anular = useAsyncAction(() => anularCompra(compra.id))
   const recibir = useAsyncAction(() => recibirCompra(compra.id))
   const moneyOf = (valor: number) => formatearMoneda(valor, moneda)
   const unidades = compra.detalle.reduce((suma, linea) => suma + linea.cantidad, 0)
   const recibida = compra.estado === 'Recibida'
   const estado = infoEstadoCompra(compra.estado)
+  const pago = infoPagoVenta({ estadoPago: compra.estadoPago, anulada: false })
 
   async function confirmarAnulacion() {
     const resultado = await anular.ejecutar()
@@ -37,6 +43,21 @@ function PurchaseDetailModal({ compra, moneda, onClose, onCambio }: PurchaseDeta
   async function marcarRecibida() {
     const resultado = await recibir.ejecutar()
     if (resultado.ok) onCambio({ mensaje: `Compra recibida. El inventario sumó ${plural(unidades, 'unidad', 'unidades')}.` })
+  }
+
+  if (abonando) {
+    return (
+      <PaymentModal
+        titulo="Registrar pago"
+        descripcion={`Compra a ${compra.proveedor ?? 'proveedor sin registrar'}`}
+        saldo={compra.saldo}
+        moneda={moneda}
+        metodosPago={metodosPago}
+        registrar={(nuevo) => registrarAbonoCompra(compra.id, nuevo)}
+        onClose={() => setAbonando(false)}
+        onRegistrado={() => onCambio({ mensaje: 'Pago al proveedor registrado.' })}
+      />
+    )
   }
 
   if (confirmando) {
@@ -72,6 +93,11 @@ function PurchaseDetailModal({ compra, moneda, onClose, onCambio }: PurchaseDeta
           <Button variant="secondary" onClick={onClose} disabled={recibir.cargando}>
             Cerrar
           </Button>
+          {compra.saldo > 0 && (
+            <Button variant="secondary" onClick={() => setAbonando(true)} disabled={recibir.cargando}>
+              Registrar pago
+            </Button>
+          )}
           {/* Una compra pendiente todavía no sumó stock */}
           {!recibida && (
             <Button onClick={marcarRecibida} disabled={recibir.cargando}>
@@ -91,9 +117,14 @@ function PurchaseDetailModal({ compra, moneda, onClose, onCambio }: PurchaseDeta
               {compra.proveedor ? `Proveedor: ${compra.proveedor} · ` : ''}Registrada por {nombreAutor(compra.usuario)}
             </span>
           </span>
-          <Badge variant={estado.variant} dot>
-            {estado.label}
-          </Badge>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant={estado.variant} dot>
+              {estado.label}
+            </Badge>
+            <Badge variant={pago.variant} dot>
+              {pago.label}
+            </Badge>
+          </div>
         </div>
 
         <table className="w-full text-left text-sm">
@@ -123,6 +154,30 @@ function PurchaseDetailModal({ compra, moneda, onClose, onCambio }: PurchaseDeta
           <dt className="text-muted">Total de la compra</dt>
           <dd className="text-right text-base font-bold tabular-nums">{moneyOf(compra.costoTotal)}</dd>
         </dl>
+
+        <section className="flex flex-col gap-2">
+          <h3 className="text-xs font-bold tracking-wider text-subtle uppercase">Pagos al proveedor</h3>
+          {compra.pagos.length === 0 ? (
+            <p className="text-sm text-muted">Aún no hay pagos.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line">
+              {compra.pagos.map((pagoCompra) => (
+                <li key={pagoCompra.id} className="flex items-center justify-between py-2 text-sm">
+                  <span className="text-muted">
+                    {formatearFechaHora(pagoCompra.fecha)} · {pagoCompra.metodo}
+                  </span>
+                  <span className="font-semibold tabular-nums">{moneyOf(pagoCompra.monto)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {compra.saldo > 0 && (
+            <div className="flex items-center justify-between rounded-xl bg-red-50 px-4 py-3 text-sm">
+              <span className="font-semibold text-red-800">Le debemos</span>
+              <strong className="text-red-800 tabular-nums">{moneyOf(compra.saldo)}</strong>
+            </div>
+          )}
+        </section>
 
         {recibir.error && <Alert>{recibir.error}</Alert>}
       </div>

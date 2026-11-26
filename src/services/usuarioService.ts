@@ -4,11 +4,10 @@ import type { ResultadoInvitacion, Usuario } from './authService'
 export type EstadoUsuario = 'Activo' | 'InvitacionPendiente' | 'Inactivo'
 
 // Roles que un administrador de empresa puede asignar a las personas de su negocio
-export type RolNegocio = Extract<Usuario['rol'], 'AdminEmpresa' | 'Usuario'>
+export type RolNegocio = Extract<Usuario['rol'], 'AdminEmpresa' | 'Asesor'>
 
 // Persona del negocio, tal como la lista el backend
 export interface UsuarioNegocio extends Usuario {
-  rol: RolNegocio
   activo: boolean
   estado: EstadoUsuario
 }

@@ -1,6 +1,8 @@
 import { request } from './api'
+import type { ConfiguracionNegocio } from './negocioService'
 
-export type Rol = 'AdminGeneral' | 'AdminGeneralSustituto' | 'AdminEmpresa' | 'Usuario'
+// 'Usuario' es el nombre viejo de 'Asesor': puede seguir llegando en sesiones abiertas antes del cambio
+export type Rol = 'AdminGeneral' | 'AdminGeneralSustituto' | 'AdminEmpresa' | 'Asesor' | 'Usuario'
 
 // Quién registró una venta, compra o movimiento. null en registros anteriores a guardar el autor,
 // o si ese usuario ya fue eliminado.
@@ -15,6 +17,8 @@ export interface Usuario {
   email: string
   rol: Rol
   negocioId: string | null
+  activo?: boolean // Vienen en /auth/yo
+  estado?: 'Activo' | 'InvitacionPendiente' | 'Inactivo'
   fechaCreacion: string
   fechaActualizacion: string
 }
@@ -26,18 +30,15 @@ export interface ResultadoInvitacion {
   urlInvitacion?: string
 }
 
-export interface LoginResponse {
-  token: string
+// Usuario y configuración de su negocio, leídos de la base (no del token).
+// `negocio` es null para los administradores de plataforma.
+export interface Sesion {
   usuario: Usuario
+  negocio: ConfiguracionNegocio | null
 }
 
-export interface SesionToken {
-  sub: string
-  negocioId: string | null
-  email: string
-  rol: Rol
-  iat: number
-  exp: number
+export interface LoginResponse extends Sesion {
+  token: string
 }
 
 export function login(email: string, password: string) {
@@ -71,8 +72,22 @@ export function asignarPassword(ruta: RutaInvitacion, token: string, password: s
   })
 }
 
+// Pide un enlace para crear una contraseña nueva. Responde lo mismo exista o no la cuenta.
+export function recuperarPassword(email: string) {
+  return request<{ mensaje: string }>('/auth/recuperar', { method: 'POST', auth: false, body: JSON.stringify({ email }) })
+}
+
+// Crea la contraseña nueva con el token del enlace del correo (vence en 2 horas, un solo uso)
+export function restablecerPassword(token: string, password: string) {
+  return request<AsignarPasswordResponse>('/auth/restablecer', {
+    method: 'POST',
+    auth: false,
+    body: JSON.stringify({ token, password }),
+  })
+}
+
 export function obtenerSesion() {
-  return request<SesionToken>('/auth/yo')
+  return request<Sesion>('/auth/yo')
 }
 
 export interface CambiosPerfil {
@@ -80,12 +95,11 @@ export interface CambiosPerfil {
   email?: string
 }
 
-export interface PerfilResponse {
-  usuario: Usuario
+export interface PerfilResponse extends Sesion {
   token: string // El email va dentro del JWT, así que el backend emite uno nuevo
 }
 
-// Tus propios datos, para cualquier rol. Pendiente en el backend: PUT /auth/perfil
+// Tus propios datos, para cualquier rol
 export function actualizarPerfil(cambios: CambiosPerfil) {
   return request<PerfilResponse>('/auth/perfil', { method: 'PUT', body: JSON.stringify(cambios) })
 }

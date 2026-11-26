@@ -5,13 +5,14 @@ import { fieldClass, labelClass } from '../utils/styles'
 interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
   id: string
   label: string
-  options: { value: string; label: string }[]
+  options: readonly { value: string; label: string }[]
+  hideLabel?: boolean // La etiqueta queda solo para lectores de pantalla
 }
 
-function SelectField({ id, label, options, ...props }: SelectFieldProps) {
+function SelectField({ id, label, options, hideLabel = false, ...props }: SelectFieldProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className={labelClass}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : labelClass}>
         {label}
       </label>
       <div className="relative">

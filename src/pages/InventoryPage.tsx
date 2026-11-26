@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 import { ChevronRight, Plus, SlidersHorizontal } from 'lucide-react'
 import Badge from '../components/Badge'
 import Button from '../components/Button'
+import CategoryChips from '../components/CategoryChips'
 import Pagination from '../components/Pagination'
 import SearchInput from '../components/SearchInput'
 import StockStepper from '../components/StockStepper'
 import Tabs from '../components/Tabs'
 import Toast, { type ToastData } from '../components/Toast'
 import { useAppContext } from '../hooks/useAppContext'
+import { useCategories } from '../hooks/useCategories'
 import { useDebounce } from '../hooks/useDebounce'
 import { useProducts } from '../hooks/useProducts'
 import { useStockDraft } from '../hooks/useStockDraft'
@@ -19,6 +21,9 @@ import { MONEDA_POR_DEFECTO } from '../utils/monedas'
 import { rutaProducto } from '../utils/routes'
 import PendingChangesModal from './PendingChangesModal'
 import ProductFormModal from './ProductFormModal'
+import { nombreUnidad } from '../utils/unidades'
+import { avisoConteo } from '../utils/conteo'
+import StockCountModal from './StockCountModal'
 import StockSettingsModal from './StockSettingsModal'
 
 type FiltroEstado = 'Todos' | Exclude<EstadoStock, 'Disponible'>
@@ -34,18 +39,22 @@ function InventoryPage() {
 
   const [busqueda, setBusqueda] = useState('')
   const [estado, setEstado] = useState<FiltroEstado>('Todos')
+  const [categoriaId, setCategoriaId] = useState<string | null>(null)
   const [pagina, setPagina] = useState(1)
   const nombre = useDebounce(busqueda.trim())
+  const { categorias } = useCategories()
 
   const { productos, paginacion, resumen, cargando, error, recargar } = useProducts({
     nombre: nombre || undefined,
     estado: estado === 'Todos' ? undefined : estado,
     activo: 'true',
+    categoriaId: categoriaId ?? undefined,
     pagina,
   })
 
   const [creando, setCreando] = useState(false)
   const [configurando, setConfigurando] = useState<Producto | null>(null)
+  const [contando, setContando] = useState<Producto | null>(null)
   const [toast, setToast] = useState<ToastData | null>(null)
   // Los − / + no guardan al instante: se acumulan y se confirman con "Guardar cambios"
   const borrador = useStockDraft()
@@ -62,6 +71,11 @@ function InventoryPage() {
     setPagina(1)
   }
 
+  function cambiarCategoria(valor: string | null) {
+    setCategoriaId(valor)
+    setPagina(1)
+  }
+
   const cargaInicial = cargando && !paginacion
 
   return (
@@ -70,9 +84,7 @@ function InventoryPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-4xl font-bold">Inventario</h1>
           {pendientes > 0 ? (
-            <p className="text-sm font-semibold text-amber-700">
-              Tienes {plural(pendientes, 'cambio', 'cambios')} sin guardar
-            </p>
+            <p className="text-sm font-semibold text-amber-700">Tienes {plural(pendientes, 'cambio', 'cambios')} sin guardar</p>
           ) : (
             resumen && (
               <p className="text-sm text-muted">
@@ -115,6 +127,8 @@ function InventoryPage() {
           ]}
         />
       </div>
+
+      <CategoryChips categorias={categorias} value={categoriaId} onChange={cambiarCategoria} soloActivos />
 
       <div className="rounded-2xl border border-line bg-white">
         {error ? (
@@ -161,11 +175,21 @@ function InventoryPage() {
                         <td className={tdClass}>
                           <div className="flex flex-col">
                             <span className="font-bold">{producto.nombre}</span>
-                            <span className="text-xs text-subtle">{producto.categoria}</span>
+                            <span className="text-xs text-subtle">{producto.categoria?.nombre ?? 'Sin categoría'}</span>
                           </div>
                         </td>
                         <td className={`${tdClass} text-right tabular-nums`}>
-                          <span className={`text-[15px] font-bold ${info.stockClass}`}>{producto.stockActual}</span>
+                          <button
+                            type="button"
+                            title="Toca para corregir el stock con lo que contaste"
+                            aria-label={`Contar ${producto.nombre}: hay ${producto.stockActual}`}
+                            disabled={delta !== 0}
+                            onClick={() => setContando(producto)}
+                            className={`cursor-pointer rounded-md px-1.5 py-0.5 text-[15px] font-bold underline decoration-dotted underline-offset-4 transition hover:bg-tile disabled:cursor-default disabled:no-underline disabled:hover:bg-transparent ${info.stockClass}`}
+                          >
+                            {producto.stockActual}
+                          </button>
+                          <span className="ml-1 text-xs text-subtle">{nombreUnidad(producto.unidad, producto.stockActual)}</span>
                           {delta !== 0 && (
                             <span className={`ml-1.5 text-xs font-bold ${delta > 0 ? 'text-primary' : 'text-red-600'}`}>
                               {formatearCantidad(delta)}
@@ -173,7 +197,9 @@ function InventoryPage() {
                           )}
                         </td>
                         <td className={`${tdClass} text-right text-muted tabular-nums`}>{producto.stockMinimo}</td>
-                        <td className={`${tdClass} text-right tabular-nums`}>{formatearMoneda(producto.costoUnitario, moneda)}</td>
+                        <td className={`${tdClass} text-right tabular-nums`}>
+                          {formatearMoneda(producto.costoUnitario ?? 0, moneda)}
+                        </td>
                         <td className={`${tdClass} text-right font-bold tabular-nums`}>
                           {formatearMoneda(producto.precioVenta, moneda)}
                         </td>
@@ -227,11 +253,24 @@ function InventoryPage() {
 
       {creando && (
         <ProductFormModal
+          conStockInicial
           moneda={moneda}
           onClose={() => setCreando(false)}
           onGuardado={(aviso) => {
             setCreando(false)
             setToast(aviso)
+            recargar()
+          }}
+        />
+      )}
+
+      {contando && (
+        <StockCountModal
+          producto={contando}
+          onClose={() => setContando(null)}
+          onGuardado={(resultado) => {
+            setContando(null)
+            setToast({ mensaje: avisoConteo(contando.nombre, resultado) })
             recargar()
           }}
         />

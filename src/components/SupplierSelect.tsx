@@ -7,13 +7,14 @@ interface SupplierSelectProps {
   value: string | null // id del proveedor
   nombreActual?: string | null // Por si el elegido no viene en la lista (p. ej. pasó del límite)
   onChange: (proveedorId: string | null) => void
+  recargarCon?: number // Cambia tras crear un proveedor, para que aparezca en la lista
 }
 
 const SIN_PROVEEDOR = ''
 
 // Elige un proveedor registrado en Clientes y proveedores.
-function SupplierSelect({ id, label, value, nombreActual, onChange }: SupplierSelectProps) {
-  const { proveedores, cargando } = useSuppliers()
+function SupplierSelect({ id, label, value, nombreActual, onChange, recargarCon }: SupplierSelectProps) {
+  const { proveedores, cargando } = useSuppliers(recargarCon)
 
   const opciones = [
     { value: SIN_PROVEEDOR, label: cargando ? 'Cargando proveedores…' : 'Sin proveedor' },

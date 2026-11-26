@@ -13,8 +13,7 @@ import { useAsyncAction } from '../hooks/useAsyncAction'
 import { useCompanies } from '../hooks/useCompanies'
 import { useDebounce } from '../hooks/useDebounce'
 import {
-  actualizarNegocio,
-  desactivarNegocio,
+  cambiarEstadoNegocio,
   eliminarNegocio,
   reenviarInvitacionNegocio,
   type EstadoNegocio,
@@ -34,7 +33,7 @@ interface Confirmacion {
 const ESTADOS: Record<EstadoNegocio, { label: string; variant: BadgeVariant }> = {
   Activa: { label: 'Activa', variant: 'exito' },
   InvitacionPendiente: { label: 'Invitación pendiente', variant: 'aviso' },
-  Inactiva: { label: 'Inactiva', variant: 'inactivo' },
+  Inactiva: { label: 'Suspendida', variant: 'inactivo' },
 }
 
 const thClass = 'px-3 py-3.5 font-medium first:pl-5'
@@ -79,15 +78,15 @@ function CompaniesPage() {
 
   function activar(negocio: Negocio) {
     ejecutarAccion(async () => {
-      await actualizarNegocio(negocio.id, { activo: true })
+      await cambiarEstadoNegocio(negocio.id, true)
       return { mensaje: `${negocio.nombre} quedó activa.` }
     })
   }
 
   function desactivar(negocio: Negocio) {
     ejecutarAccion(async () => {
-      await desactivarNegocio(negocio.id)
-      return { mensaje: `${negocio.nombre} quedó inactiva.` }
+      await cambiarEstadoNegocio(negocio.id, false)
+      return { mensaje: `${negocio.nombre} quedó suspendida.` }
     })
   }
 
@@ -112,7 +111,7 @@ function CompaniesPage() {
       items.push({ label: 'Reenviar invitación', icon: Mail, onClick: () => reenviarInvitacion(negocio) })
     }
     if (negocio.activo) {
-      items.push({ label: 'Desactivar', icon: Ban, onClick: () => pedirConfirmacion('desactivar', negocio) })
+      items.push({ label: 'Suspender', icon: Ban, onClick: () => pedirConfirmacion('desactivar', negocio) })
     } else {
       items.push({ label: 'Activar', icon: CircleCheck, onClick: () => activar(negocio) })
     }
@@ -260,14 +259,14 @@ function CompaniesPage() {
 
       {confirmacion?.accion === 'desactivar' && (
         <ConfirmDialog
-          title="Desactivar cuenta"
+          title="Suspender cuenta"
           message={
             <>
-              <strong className="text-ink">{confirmacion.negocio.nombre}</strong> y sus usuarios no podrán seguir usando la
-              app. Su historial se conserva y puedes volver a activarla cuando quieras.
+              <strong className="text-ink">{confirmacion.negocio.nombre}</strong> y sus usuarios no podrán seguir usando la app:
+              las sesiones abiertas se cierran de inmediato. Su historial se conserva y puedes volver a activarla cuando quieras.
             </>
           }
-          confirmLabel="Desactivar"
+          confirmLabel="Suspender"
           danger
           cargando={accion.cargando}
           error={accion.error}
@@ -281,8 +280,8 @@ function CompaniesPage() {
           title="Eliminar cuenta"
           message={
             <>
-              Se eliminará <strong className="text-ink">{confirmacion.negocio.nombre}</strong> junto con sus usuarios. No se
-              puede deshacer. Si ya tiene productos, ventas o compras no se podrá eliminar: en ese caso, desactívala.
+              Se eliminará <strong className="text-ink">{confirmacion.negocio.nombre}</strong> junto con sus usuarios. No se puede
+              deshacer. Si ya tiene productos, ventas o compras no se podrá eliminar: en ese caso, desactívala.
             </>
           }
           confirmLabel="Eliminar"

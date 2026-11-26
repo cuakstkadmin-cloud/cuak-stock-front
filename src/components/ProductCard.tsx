@@ -19,7 +19,7 @@ const iconButtonClass =
 
 // Tarjeta del catálogo: portada, datos, características, precio y acciones.
 function ProductCard({ producto, precio, detalleUrl, cambiandoActivo, onCambiarActivo, onEditar, onEliminar }: ProductCardProps) {
-  const subtitulo = [producto.categoria, producto.marca].filter(Boolean).join(' · ')
+  const subtitulo = [producto.categoria?.nombre, producto.marca].filter(Boolean).join(' · ')
   const caracteristicas = caracteristicasDe(producto)
 
   return (
@@ -29,7 +29,7 @@ function ProductCard({ producto, precio, detalleUrl, cambiandoActivo, onCambiarA
       <div className="relative">
         <ProductCover
           nombre={producto.nombre}
-          categoria={producto.categoria}
+          color={producto.categoria?.color ?? null}
           imagenUrl={producto.imagenUrl}
           activo={producto.activo}
           className="h-36 w-full"

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { ApiError, mensajeDeError } from '../services/api'
-import { asignarPassword, type RutaInvitacion } from '../services/authService'
 import { clearSession } from '../utils/session'
 import { PASSWORD_MINIMO, validarPasswordNueva } from '../utils/validaciones'
 
@@ -8,11 +7,17 @@ import { PASSWORD_MINIMO, validarPasswordNueva } from '../utils/validaciones'
 function esEnlaceInservible(error: unknown) {
   return (
     error instanceof ApiError &&
-    (error.status === 404 || error.codigo === 'INVITACION_VENCIDA' || error.codigo === 'INVITACION_INVALIDA')
+    (error.status === 404 ||
+      error.codigo === 'INVITACION_VENCIDA' ||
+      error.codigo === 'INVITACION_INVALIDA' ||
+      error.codigo === 'RECUPERACION_VENCIDA')
   )
 }
 
-export function useSetPassword(ruta: RutaInvitacion, token: string) {
+// Cómo se guarda la contraseña: por invitación o por recuperación, según el enlace
+export type EnviarPassword = (token: string, password: string) => Promise<{ mensaje: string }>
+
+export function useSetPassword(enviar: EnviarPassword, token: string) {
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [enlaceInservible, setEnlaceInservible] = useState(false)
@@ -28,7 +33,7 @@ export function useSetPassword(ruta: RutaInvitacion, token: string) {
     setCargando(true)
     setError(null)
     try {
-      const { mensaje } = await asignarPassword(ruta, token, password)
+      const { mensaje } = await enviar(token, password)
       // Si había otra sesión abierta en este navegador, se cierra para entrar con la cuenta nueva
       clearSession()
       setExito(mensaje)

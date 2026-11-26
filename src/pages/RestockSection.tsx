@@ -31,14 +31,20 @@ function RestockSection({ moneda, version, onAviso }: RestockSectionProps) {
 
   const [verTodos, setVerTodos] = useState(false)
   const [pagina, setPagina] = useState(1)
-  const { items, paginacion, resumen, cargando, error, recargar } = useRestock({
-    pagina: verTodos ? pagina : 1,
-    porPagina: verTodos ? PRODUCTOS_POR_PAGINA : PRODUCTOS_RESUMEN,
-  }, version)
+  const { items, paginacion, resumen, cargando, error, recargar } = useRestock(
+    {
+      pagina: verTodos ? pagina : 1,
+      porPagina: verTodos ? PRODUCTOS_POR_PAGINA : PRODUCTOS_RESUMEN,
+    },
+    version,
+  )
 
   const seleccion = useSelection<ItemReposicion>((item) => item.producto.id)
   const unidades = seleccion.elegidos.reduce((suma, item) => suma + item.compraSugerida, 0)
-  const costoEstimado = seleccion.elegidos.reduce((suma, item) => suma + item.compraSugerida * item.producto.costoUnitario, 0)
+  const costoEstimado = seleccion.elegidos.reduce(
+    (suma, item) => suma + item.compraSugerida * (item.producto.costoUnitario ?? 0),
+    0,
+  )
 
   const [comprando, setComprando] = useState(false)
 
@@ -58,7 +64,7 @@ function RestockSection({ moneda, version, onAviso }: RestockSectionProps) {
               <strong className="font-semibold text-amber-700">
                 {resumen.total === 1 ? '1 producto necesita' : `${resumen.total} productos necesitan`} reposición
               </strong>{' '}
-              · {resumen.StockBajo} con stock bajo y {plural(resumen.Agotado, 'agotado', 'agotados')}
+              · {plural(resumen.Encargo, 'por encargo', 'por encargo')} y {resumen.StockBajo} con stock bajo
             </>
           ) : (
             'Todo tu inventario está por encima del stock mínimo.'
@@ -123,8 +129,21 @@ function RestockSection({ moneda, version, onAviso }: RestockSectionProps) {
                               onChange={() => seleccion.alternar(item)}
                             />
                           </td>
-                          <td className={`${tdClass} font-semibold`}>{producto.nombre}</td>
-                          <td className={`${tdClass} text-right font-bold tabular-nums ${infoEstadoStock(producto.estado).stockClass}`}>
+                          <td className={tdClass}>
+                            <div className="flex flex-col">
+                              <span className="font-semibold">{producto.nombre}</span>
+                              <span
+                                className={`text-xs font-semibold ${item.motivo === 'Encargo' ? 'text-red-700' : 'text-amber-700'}`}
+                              >
+                                {item.motivo === 'Encargo'
+                                  ? `Por encargo · faltan ${item.faltante}`
+                                  : `Stock bajo · quedan ${producto.stockActual}`}
+                              </span>
+                            </div>
+                          </td>
+                          <td
+                            className={`${tdClass} text-right font-bold tabular-nums ${infoEstadoStock(producto.estado).stockClass}`}
+                          >
                             {producto.stockActual}
                           </td>
                           <td className={`${tdClass} text-right text-muted tabular-nums`}>{producto.stockMinimo}</td>
@@ -151,7 +170,11 @@ function RestockSection({ moneda, version, onAviso }: RestockSectionProps) {
                 <Pagination pagina={paginacion.pagina} totalPaginas={paginacion.totalPaginas} onChange={setPagina} />
               )}
               {paginacion && paginacion.total > PRODUCTOS_RESUMEN && (
-                <button type="button" onClick={alternarVerTodos} className="cursor-pointer font-semibold text-primary hover:underline">
+                <button
+                  type="button"
+                  onClick={alternarVerTodos}
+                  className="cursor-pointer font-semibold text-primary hover:underline"
+                >
                   {verTodos ? 'Ver menos' : `Ver los ${paginacion.total} productos`}
                 </button>
               )}
@@ -183,7 +206,9 @@ function RestockSection({ moneda, version, onAviso }: RestockSectionProps) {
                     <span className="min-w-0 flex-1 truncate font-semibold">
                       {item.producto.nombre} — {item.compraSugerida}
                     </span>
-                    <span className="text-muted tabular-nums">{moneyOf(item.compraSugerida * item.producto.costoUnitario)}</span>
+                    <span className="text-muted tabular-nums">
+                      {moneyOf(item.compraSugerida * (item.producto.costoUnitario ?? 0))}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -207,7 +232,7 @@ function RestockSection({ moneda, version, onAviso }: RestockSectionProps) {
           lineasIniciales={seleccion.elegidos.map((item) => ({
             producto: item.producto,
             cantidad: item.compraSugerida,
-            costoUnitario: item.producto.costoUnitario,
+            costoUnitario: item.producto.costoUnitario ?? null,
           }))}
           moneda={moneda}
           onClose={() => setComprando(false)}

@@ -14,8 +14,8 @@ export function useLogin() {
     setCargando(true)
     setError(null)
     try {
-      const { token, usuario } = await login(email, password)
-      saveSession(token, usuario)
+      const { token, usuario, negocio } = await login(email, password)
+      saveSession(token, usuario, negocio)
       navigate(rutaInicio(usuario.rol), { replace: true })
     } catch (e) {
       setError(mensajeDeError(e))

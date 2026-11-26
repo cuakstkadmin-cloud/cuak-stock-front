@@ -7,7 +7,15 @@ export const LARGO_MAXIMO_DESCRIPCION = 500
 // Notas de un cliente o proveedor. Mismo límite que el backend.
 export const LARGO_MAXIMO_NOTAS = 500
 
-// Imagen de un producto. Mismos límites que el backend.
+// Teléfono de un cliente nuevo: al menos estos dígitos (sin contar espacios ni signos)
+export const TELEFONO_DIGITOS_MINIMOS = 7
+export const telefonoValido = (telefono: string) => telefono.replace(/\D/g, '').length >= TELEFONO_DIGITOS_MINIMOS
+
+// Métodos de pago del negocio. Mismos límites que el backend.
+export const LARGO_MAXIMO_METODO_PAGO = 30
+export const MAXIMO_METODOS_PAGO = 15
+
+// Imagen de un producto o logo del negocio. Mismos límites que el backend.
 export const IMAGEN_TIPOS = ['image/jpeg', 'image/png', 'image/webp']
 export const IMAGEN_FORMATOS = 'JPG, PNG o WebP'
 export const IMAGEN_MAX_MB = 2

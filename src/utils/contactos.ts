@@ -1,4 +1,5 @@
 import { Truck, UserRound, type LucideIcon } from 'lucide-react'
+import { INDICATIVO_PAIS } from './env'
 import type { TipoContacto } from '../services/contactoService'
 
 // Textos y comportamiento de cada pestaña de Clientes y proveedores.
@@ -25,7 +26,7 @@ export const TIPOS_CONTACTO: InfoTipoContacto[] = [
     icon: UserRound,
     singular: 'cliente',
     columna: 'Cliente',
-    descripcion: 'A quién le vendes: datos de contacto de tus clientes.',
+    descripcion: 'A quién le vendes y quién te debe.',
     boton: 'Nuevo cliente',
     buscar: 'Buscar cliente...',
     vacio: 'Todavía no hay clientes registrados.',
@@ -38,7 +39,7 @@ export const TIPOS_CONTACTO: InfoTipoContacto[] = [
     icon: Truck,
     singular: 'proveedor',
     columna: 'Proveedor',
-    descripcion: 'A quién le compras: datos de contacto de tus proveedores.',
+    descripcion: 'A quién le compras: qué te surte y cuánto le debes.',
     boton: 'Nuevo proveedor',
     buscar: 'Buscar proveedor...',
     vacio: 'Todavía no hay proveedores registrados.',
@@ -50,4 +51,14 @@ export const TIPO_CONTACTO_POR_DEFECTO = TIPOS_CONTACTO[0]
 
 export function infoTipoContacto(tipo: TipoContacto) {
   return TIPOS_CONTACTO.find((t) => t.tipo === tipo) ?? TIPO_CONTACTO_POR_DEFECTO
+}
+
+// Largo de un celular local sin indicativo (Colombia: 10 dígitos)
+const LARGO_NUMERO_LOCAL = 10
+
+// Enlace para escribirle por WhatsApp, o null si no tiene teléfono
+export function enlaceWhatsApp(telefono: string | null) {
+  const digitos = telefono?.replace(/\D/g, '') ?? ''
+  if (!digitos) return null
+  return `https://wa.me/${digitos.length === LARGO_NUMERO_LOCAL ? INDICATIVO_PAIS + digitos : digitos}`
 }

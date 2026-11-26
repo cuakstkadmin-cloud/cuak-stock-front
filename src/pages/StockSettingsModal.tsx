@@ -63,8 +63,8 @@ function StockSettingsModal({ producto, onClose, onGuardado }: StockSettingsModa
           onChange={(e) => setStockMinimo(e.target.value)}
         />
         <p className="text-sm text-muted">
-          Hay <strong className="text-ink tabular-nums">{producto.stockActual}</strong> en stock. Cuando quede en el mínimo o menos,
-          aparecerá en Compras como producto a reponer.
+          Hay <strong className="text-ink tabular-nums">{producto.stockActual}</strong> en stock. Cuando quede en el mínimo o
+          menos, aparecerá en Compras como producto a reponer.
         </p>
         {stockMinimo.trim() !== '' && error && <Alert>{error}</Alert>}
         {guardar.error && <Alert>{guardar.error}</Alert>}

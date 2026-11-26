@@ -8,7 +8,7 @@ import TextField from '../components/TextField'
 import type { ToastData } from '../components/Toast'
 import { useAsyncAction } from '../hooks/useAsyncAction'
 import { actualizarNegocio, crearNegocio, type Negocio, type TipoNegocio } from '../services/negocioService'
-import { MONEDA_POR_DEFECTO, MONEDAS } from '../utils/monedas'
+import { MONEDA_POR_DEFECTO, MONEDAS, type Moneda } from '../utils/monedas'
 
 interface CompanyFormModalProps {
   negocio?: Negocio // Si viene, el modal edita; si no, registra
@@ -42,7 +42,7 @@ function SectionTitle({ children }: { children: string }) {
 function CompanyFormModal({ negocio, onClose, onGuardado }: CompanyFormModalProps) {
   const [tipo, setTipo] = useState<TipoNegocio>(negocio?.tipo ?? 'Empresa')
   const [nombre, setNombre] = useState(negocio?.nombre ?? '')
-  const [moneda, setMoneda] = useState(negocio?.moneda ?? MONEDA_POR_DEFECTO)
+  const [moneda, setMoneda] = useState<Moneda>(negocio?.moneda ?? MONEDA_POR_DEFECTO)
   const [nombreAdmin, setNombreAdmin] = useState('')
   const [emailAdmin, setEmailAdmin] = useState('')
 
@@ -72,8 +72,6 @@ function CompanyFormModal({ negocio, onClose, onGuardado }: CompanyFormModalProp
   }
 
   const textos = TEXTOS[tipo]
-  // Si la cuenta tiene una moneda fuera de la lista, se agrega para no perderla al editar
-  const monedas = MONEDAS.some((m) => m.value === moneda) ? MONEDAS : [...MONEDAS, { value: moneda, label: moneda }]
 
   return (
     <Modal
@@ -117,7 +115,13 @@ function CompanyFormModal({ negocio, onClose, onGuardado }: CompanyFormModalProp
           <SectionTitle>{textos.datos}</SectionTitle>
           <div className="grid gap-3 sm:grid-cols-[1fr_150px]">
             <TextField id="nombre" label={textos.nombre} required value={nombre} onChange={(e) => setNombre(e.target.value)} />
-            <SelectField id="moneda" label="Moneda" options={monedas} value={moneda} onChange={(e) => setMoneda(e.target.value)} />
+            <SelectField
+              id="moneda"
+              label="Moneda"
+              options={MONEDAS}
+              value={moneda}
+              onChange={(e) => setMoneda(e.target.value as Moneda)}
+            />
           </div>
         </section>
 

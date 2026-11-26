@@ -19,7 +19,7 @@ export function usePurchaseLines(iniciales: LineaCompraForm[]) {
     setLineas((actuales) =>
       actuales.some((linea) => linea.producto.id === producto.id)
         ? actuales
-        : [...actuales, { producto, cantidad: 1, costoUnitario: producto.costoUnitario }],
+        : [...actuales, { producto, cantidad: 1, costoUnitario: producto.costoUnitario ?? null }],
     )
   }
 

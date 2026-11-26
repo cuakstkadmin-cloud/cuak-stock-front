@@ -1,24 +1,23 @@
-// Fondo y texto de la portada de un producto sin imagen. El color sigue a la categoría
-// (siempre el mismo para "Labios"), no a la posición en la lista.
-const TONOS = [
-  { fondo: 'bg-rose-100', texto: 'text-rose-700' },
-  { fondo: 'bg-emerald-100', texto: 'text-emerald-800' },
-  { fondo: 'bg-violet-100', texto: 'text-violet-700' },
-  { fondo: 'bg-orange-100', texto: 'text-orange-800' },
-  { fondo: 'bg-sky-100', texto: 'text-sky-800' },
-  { fondo: 'bg-amber-100', texto: 'text-amber-800' },
-]
+import type { CSSProperties } from 'react'
 
-const TONO_INACTIVO = { fondo: 'bg-tile', texto: 'text-subtle' }
+// Color que el backend le da a una categoría si no se elige otro
+export const COLOR_CATEGORIA_POR_DEFECTO = '#6b7280'
 
-// Hash simple y estable del texto: la misma categoría siempre cae en el mismo tono
-function hashDe(texto: string) {
-  let hash = 0
-  for (const caracter of texto.trim().toLowerCase()) hash = (hash * 31 + caracter.charCodeAt(0)) >>> 0
-  return hash
-}
+// Colores para elegir al crear o editar una categoría (el backend acepta cualquier hex)
+export const COLORES_CATEGORIA = [
+  '#c2416b', // rosa
+  '#b7791f', // ámbar
+  '#4c51bf', // índigo
+  '#6b46c1', // violeta
+  '#1f6b4f', // verde
+  '#0e7490', // azul petróleo
+  '#c05621', // naranja
+  COLOR_CATEGORIA_POR_DEFECTO,
+] as const
 
-export function tonoDeCategoria(categoria: string, activo: boolean) {
-  if (!activo) return TONO_INACTIVO
-  return TONOS[hashDe(categoria) % TONOS.length]
+// Fondo suave y texto del color de la categoría, p. ej. para la portada de un producto sin imagen
+// o una etiqueta. Sin categoría o inactivo, se usan los grises del tema.
+export function estiloCategoria(color: string | null | undefined, activo = true): CSSProperties {
+  if (!activo || !color) return { backgroundColor: 'var(--color-tile)', color: 'var(--color-subtle)' }
+  return { backgroundColor: `color-mix(in oklab, ${color} 14%, white)`, color }
 }
